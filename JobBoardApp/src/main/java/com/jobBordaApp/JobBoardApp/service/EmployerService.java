@@ -5,6 +5,11 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -27,6 +32,7 @@ import com.jobBordaApp.JobBoardApp.entity.ApplyJob;
 import com.jobBordaApp.JobBoardApp.entity.Candidate;
 import com.jobBordaApp.JobBoardApp.entity.Employeer;
 import com.jobBordaApp.JobBoardApp.entity.Job;
+import com.jobBordaApp.JobBoardApp.enums.JobStatus;
 import com.jobBordaApp.JobBoardApp.exception.ResourceNotFoundException;
 import com.jobBordaApp.JobBoardApp.mapper.CandidateMapper;
 import com.jobBordaApp.JobBoardApp.mapper.EmployerMapper;
@@ -36,6 +42,7 @@ import com.jobBordaApp.JobBoardApp.repository.AppUserRepo;
 import com.jobBordaApp.JobBoardApp.repository.ApplyJobRepo;
 import com.jobBordaApp.JobBoardApp.repository.EmployeerRepo;
 import com.jobBordaApp.JobBoardApp.repository.JobRepo;
+import com.jobBordaApp.JobBoardApp.specification.AllPostedJobsSpecification;
 
 @Service
 public class EmployerService {
@@ -285,31 +292,50 @@ public class EmployerService {
 		}
 		
 		
-		public ResponseEntity<?> getAllJobsPostedByCompany(Authentication authentication){
-			
-			String email = authentication.getName();
-			
-			AppUser user = appUserRepo.findByEmail(email);
+//		public ResponseEntity<?> getAllJobsPostedByCompany(Authentication authentication){
+//			
+//			String email = authentication.getName();
+//			
+//			AppUser user = appUserRepo.findByEmail(email);
+//
+////		    Optional<Employeer> candidate = candidateRepo.findByUser(user);
+//			
+//			Optional<Employeer> emplr=employeerRepo.findByUser(user);
+//			if(emplr.isEmpty()) {
+//				return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message","Employeer Not Found"));
+//			}
+//			Employeer emp=emplr.get();
+//			List<Job> allJobs=jobRepo.findAllJobsByComapanyId(emp.getEmployeerId());
+//			if(allJobs.isEmpty())
+//			{
+//				return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message","No Job posted yet"));
+//			}
+//			List<PostedJobDTO> postedJobsDTO = allJobs.stream().map(jobMapper::JobTopostedJobDTO).toList();
+//		    
+//		    return ResponseEntity.ok(postedJobsDTO);		
+//
+////			return ResponseEntity.ok(allJobs);
+//		}
 
-//		    Optional<Employeer> candidate = candidateRepo.findByUser(user);
-			
-			Optional<Employeer> emplr=employeerRepo.findByUser(user);
-			if(emplr.isEmpty()) {
-				return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message","Employeer Not Found"));
-			}
-			Employeer emp=emplr.get();
-			List<Job> allJobs=jobRepo.findAllJobsByComapanyId(emp.getEmployeerId());
-			if(allJobs.isEmpty())
-			{
-				return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message","No Job posted yet"));
-			}
-			List<PostedJobDTO> postedJobsDTO = allJobs.stream().map(jobMapper::JobTopostedJobDTO).toList();
-		    
-		    return ResponseEntity.ok(postedJobsDTO);		
+		
+		
+		public Page<JobDTO> getAllJobsPostedByCompany( Integer employeerId, Pageable pageable, JobStatus status) {
 
-//			return ResponseEntity.ok(allJobs);
+		    Specification<Job> spec = AllPostedJobsSpecification.getAllPostedJobSpecification(employeerId, status);
+
+		    Pageable sortedPageable = PageRequest.of(
+		            pageable.getPageNumber(),
+		            pageable.getPageSize(),
+		            Sort.by( Sort.Order.desc("datePosted"), Sort.Order.desc("jobId")));
+
+		    Page<Job> jobs = jobRepo.findAll(spec, sortedPageable);
+
+		    return jobs.map(jobMapper::mapJobToJobDTO);
 		}
-
+		
+		
+		
+		
 		
 		public ResponseEntity<?> changeJobStatus(@PathVariable ChangeJobStatusDTO updatedStatus ){
 			

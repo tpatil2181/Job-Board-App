@@ -8,6 +8,9 @@ import java.util.Optional;
 import javax.management.RuntimeErrorException;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -26,13 +29,17 @@ import org.springframework.web.multipart.MultipartFile;
 import com.jobBordaApp.JobBoardApp.dto.ChangeCandidateStatus;
 import com.jobBordaApp.JobBoardApp.dto.ChangeJobStatusDTO;
 import com.jobBordaApp.JobBoardApp.dto.ChangePasswordDTO;
+import com.jobBordaApp.JobBoardApp.dto.JobDTO;
 import com.jobBordaApp.JobBoardApp.dto.LoginDTO;
+import com.jobBordaApp.JobBoardApp.entity.AppUser;
 import com.jobBordaApp.JobBoardApp.entity.ApplyJob;
 import com.jobBordaApp.JobBoardApp.entity.Candidate;
 import com.jobBordaApp.JobBoardApp.entity.Employeer;
 import com.jobBordaApp.JobBoardApp.entity.Job;
 import com.jobBordaApp.JobBoardApp.enums.JobApplicationStatus;
+import com.jobBordaApp.JobBoardApp.enums.JobStatus;
 import com.jobBordaApp.JobBoardApp.exception.ResourceNotFoundException;
+import com.jobBordaApp.JobBoardApp.repository.AppUserRepo;
 import com.jobBordaApp.JobBoardApp.repository.ApplyJobRepo;
 import com.jobBordaApp.JobBoardApp.repository.EmployeerRepo;
 import com.jobBordaApp.JobBoardApp.repository.JobRepo;
@@ -46,6 +53,10 @@ import com.jobBordaApp.JobBoardApp.service.EmployerService;
 @RestController
 @RequestMapping("/Hireflow/employer")
 public class EmployeerController {
+	
+	
+	@Autowired
+	private AppUserRepo appUserRepo;
 	
 	@Autowired
 	private JobRepo jobRepo;   //Reporisotory variable
@@ -136,10 +147,28 @@ public class EmployeerController {
 	}
 	
 
-	@GetMapping("/AllPostedJobs/{employeerId}")
-	public ResponseEntity<?> getAllJobsPostedByCompany(Authentication authentication){
+	@PostMapping("/AllPostedJobs")
+	public Page<JobDTO> getAllJobsPostedByCompany(
+			@RequestParam(defaultValue = "1") int pageNo,
+	        @RequestParam(defaultValue = "5") int pageSize,
+	        @RequestParam(required = false) JobStatus status,
+	        Authentication authentication){
 		
-			return EmprService.getAllJobsPostedByCompany(authentication);
+		String email = authentication.getName();
+		
+		AppUser user = appUserRepo.findByEmail(email);
+
+	    Optional<Employeer> employeer = employeerRepo.findByUser(user);
+	    
+	    if(employeer.isEmpty()) {
+
+		}
+		
+		Employeer emp=employeer.get();
+
+	    Pageable pageable = PageRequest.of(pageNo - 1, pageSize);
+		
+	    return EmprService.getAllJobsPostedByCompany(emp.getEmployeerId(), pageable, status);
 	}
 	
 	@GetMapping("/allAppln/{jobId}")
